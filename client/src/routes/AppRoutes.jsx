@@ -11,61 +11,69 @@ import Settings from "../pages/Settings";
 import Profile from "../pages/Profile";
 import AboutProject from "../pages/AboutProject";
 
+import Login from "../pages/Login";
+import Register from "../pages/Register";
+
+function ProtectedRoute({ children }) {
+  const userInfo = localStorage.getItem("userInfo");
+
+  if (!userInfo) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return children;
+}
+
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<DashboardLayout />}>
 
-        {/* Dashboard */}
-        <Route
-          index
-          element={<Dashboard />}
-        />
+      {/* Public Routes */}
+      <Route
+        path="/login"
+        element={<Login />}
+      />
 
-        {/* Main Pages */}
-        <Route
-          path="expenses"
-          element={<Expenses />}
-        />
+      <Route
+        path="/register"
+        element={<Register />}
+      />
 
-        <Route
-          path="analytics"
-          element={<Analytics />}
-        />
+      {/* Protected Dashboard Routes */}
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <DashboardLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<Dashboard />} />
 
-        <Route
-          path="budget"
-          element={<Budget />}
-        />
+        <Route path="expenses" element={<Expenses />} />
 
-        <Route
-          path="ai-insights"
-          element={<AIInsights />}
-        />
+        <Route path="analytics" element={<Analytics />} />
 
-        <Route
-          path="settings"
-          element={<Settings />}
-        />
+        <Route path="budget" element={<Budget />} />
 
-        {/* New Pages */}
-        <Route
-          path="profile"
-          element={<Profile />}
-        />
+        <Route path="ai-insights" element={<AIInsights />} />
+
+        <Route path="settings" element={<Settings />} />
+
+        <Route path="profile" element={<Profile />} />
 
         <Route
           path="about-project"
           element={<AboutProject />}
         />
-
       </Route>
 
-      {/* Invalid Route Redirect */}
+      {/* Invalid Route */}
       <Route
         path="*"
         element={<Navigate to="/" replace />}
       />
+
     </Routes>
   );
 }

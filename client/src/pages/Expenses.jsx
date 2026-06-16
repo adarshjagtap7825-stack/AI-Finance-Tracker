@@ -9,6 +9,7 @@ function Expense() {
     totalExpenses,
     remainingBudget,
     currency,
+    loading,
   } = useFinance();
 
   const [title, setTitle] = useState("");
@@ -16,27 +17,34 @@ function Expense() {
   const [category, setCategory] = useState("Food");
   const [searchTerm, setSearchTerm] = useState("");
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!title || !amount) return;
+    if (!title.trim() || !amount) {
+      alert("Please enter expense title and amount");
+      return;
+    }
 
-    addExpense(title, amount, category);
+    await addExpense(title, amount, category);
 
     setTitle("");
     setAmount("");
     setCategory("Food");
   };
 
-  const filteredExpenses = expenses.filter(
-    (expense) =>
-      expense.title
+  const filteredExpenses = expenses.filter((expense) => {
+    const expenseTitle = expense.title || "";
+    const expenseCategory = expense.category || "";
+
+    return (
+      expenseTitle
         .toLowerCase()
         .includes(searchTerm.toLowerCase()) ||
-      expense.category
+      expenseCategory
         .toLowerCase()
         .includes(searchTerm.toLowerCase())
-  );
+    );
+  });
 
   return (
     <div className="space-y-8">
@@ -68,7 +76,7 @@ function Expense() {
 
               <p className="mt-3 text-2xl font-semibold text-slate-950">
                 {currency}
-                {totalExpenses.toLocaleString()}
+                {totalExpenses.toLocaleString("en-IN")}
               </p>
             </div>
 
@@ -79,7 +87,7 @@ function Expense() {
 
               <p className="mt-3 text-2xl font-semibold text-slate-950">
                 {currency}
-                {remainingBudget.toLocaleString()}
+                {remainingBudget.toLocaleString("en-IN")}
               </p>
             </div>
 
@@ -100,7 +108,7 @@ function Expense() {
             </h2>
 
             <p className="mt-2 text-sm text-slate-500">
-              Enter expense details below.
+              Enter expense details below. This data will be saved in MongoDB.
             </p>
           </div>
 
@@ -160,7 +168,7 @@ function Expense() {
               </h2>
 
               <p className="mt-1 text-sm text-slate-500">
-                Search and manage transactions.
+                Search and manage transactions from MongoDB.
               </p>
             </div>
 
@@ -175,61 +183,72 @@ function Expense() {
             type="text"
             placeholder="Search transactions..."
             value={searchTerm}
-            onChange={(e) =>
-              setSearchTerm(e.target.value)
-            }
+            onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full mb-6 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-slate-950 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-200"
           />
 
-          <table className="w-full min-w-162.5 text-left">
+          {loading ? (
+            <div className="py-10 text-center text-slate-500">
+              Loading expenses...
+            </div>
+          ) : (
+            <table className="w-full min-w-[162.5px] text-left">
 
-            <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="pb-4">Title</th>
-                <th className="pb-4">Category</th>
-                <th className="pb-4">Amount</th>
-                <th className="pb-4">Action</th>
-              </tr>
-            </thead>
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th className="pb-4">Title</th>
+                  <th className="pb-4">Category</th>
+                  <th className="pb-4">Amount</th>
+                  <th className="pb-4">Action</th>
+                </tr>
+              </thead>
 
-            <tbody>
+              <tbody>
 
-              {filteredExpenses.map(
-                (expense, index) => (
-                  <tr
-                    key={index}
-                    className="border-b border-slate-200 hover:bg-slate-50 transition"
-                  >
-                    <td className="py-4 text-slate-950">
-                      {expense.title}
-                    </td>
+                {filteredExpenses.length > 0 ? (
+                  filteredExpenses.map((expense, index) => (
+                    <tr
+                      key={expense._id || index}
+                      className="border-b border-slate-200 hover:bg-slate-50 transition"
+                    >
+                      <td className="py-4 text-slate-950">
+                        {expense.title}
+                      </td>
 
-                    <td className="py-4 text-slate-500">
-                      {expense.category}
-                    </td>
+                      <td className="py-4 text-slate-500">
+                        {expense.category}
+                      </td>
 
-                    <td className="py-4 font-semibold text-slate-900">
-                      {currency}
-                      {expense.amount}
-                    </td>
+                      <td className="py-4 font-semibold text-slate-900">
+                        {currency}
+                        {Number(expense.amount).toLocaleString("en-IN")}
+                      </td>
 
-                    <td className="py-4">
-                      <button
-                        onClick={() =>
-                          deleteExpense(index)
-                        }
-                        className="rounded-xl bg-red-100 px-4 py-2 text-red-600 hover:bg-red-200 transition"
-                      >
-                        Delete
-                      </button>
+                      <td className="py-4">
+                        <button
+                          onClick={() => deleteExpense(expense._id)}
+                          className="rounded-xl bg-red-100 px-4 py-2 text-red-600 hover:bg-red-200 transition"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td
+                      colSpan="4"
+                      className="py-10 text-center text-slate-500"
+                    >
+                      No expenses found. Add your first expense.
                     </td>
                   </tr>
-                )
-              )}
+                )}
 
-            </tbody>
+              </tbody>
 
-          </table>
+            </table>
+          )}
 
         </section>
 

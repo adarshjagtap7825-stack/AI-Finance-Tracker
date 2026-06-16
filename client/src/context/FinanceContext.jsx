@@ -1,123 +1,293 @@
-/* eslint-disable react-refresh/only-export-components */
 import {
   createContext,
   useContext,
   useEffect,
   useState,
-} from "react"
+} from "react";
 
-const FinanceContext = createContext()
+const FinanceContext = createContext();
+
+const EXPENSE_API = "http://localhost:5000/api/expenses";
+const FINANCE_API = "http://localhost:5000/api/finance";
 
 export const FinanceProvider = ({ children }) => {
+  const [income, setIncomeState] = useState(50000);
+  const [budget, setBudgetState] = useState(40000);
+  const [savingsGoal, setSavingsGoalState] = useState(20000);
+  const [currency, setCurrencyState] = useState("₹");
 
-  // Income
-  const [income, setIncome] = useState(50000)
+  const [darkMode, setDarkMode] = useState(false);
+  const [notifications, setNotifications] = useState(true);
+  const [aiSuggestionsEnabled, setAiSuggestionsEnabled] =
+    useState(true);
 
-  // Budget
-  const [budget, setBudget] = useState(40000)
+  const [expenses, setExpenses] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
 
-  // Savings Goal
-  const [savingsGoal, setSavingsGoal] = useState(20000)
+  // Get token from localStorage
+  const getToken = () => {
+    const userInfo = localStorage.getItem("userInfo");
+
+    if (!userInfo) return null;
+
+    const user = JSON.parse(userInfo);
+
+    return user.token;
+  };
+
+  // Auth headers
+  const getAuthHeaders = () => {
+    const token = getToken();
+
+    return {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    };
+  };
 
   // Theme
-  const [darkMode, setDarkMode] = useState(() => {
-    if (typeof window === "undefined") return false
-    const storedTheme = window.localStorage.getItem("finance-theme")
-    if (storedTheme) return storedTheme === "dark"
-    return false
-  })
-
-  // Notifications
-  const [notifications, setNotifications] =
-    useState(true)
-
-  // AI Suggestions
-  const [aiSuggestionsEnabled, setAiSuggestionsEnabled] =
-    useState(true)
-
-  // Currency
-  const [currency, setCurrency] = useState("₹")
-
-  // Expenses
-  const [expenses, setExpenses] = useState([
-    {
-      title: "Food",
-      amount: 2000,
-      category: "Food",
-    },
-
-    {
-      title: "Shopping",
-      amount: 5000,
-      category: "Shopping",
-    },
-  ])
-
-  // Theme Effect
   useEffect(() => {
     if (darkMode) {
-      document.documentElement.classList.add("dark")
-      window.localStorage.setItem("finance-theme", "dark")
+      document.documentElement.classList.add("dark");
+      localStorage.setItem("finance-theme", "dark");
     } else {
-      document.documentElement.classList.remove("dark")
-      window.localStorage.setItem("finance-theme", "light")
+      document.documentElement.classList.remove("dark");
+      localStorage.setItem("finance-theme", "light");
     }
-  }, [darkMode])
+  }, [darkMode]);
 
-  // Add Expense
-  const addExpense = (title, amount, category) => {
+  // Fetch expenses
+  const fetchExpenses = async () => {
+    try {
+      const token = getToken();
 
-    const newExpense = {
-      title,
-      amount: Number(amount),
-      category,
+      if (!token) return;
+
+      setLoading(true);
+
+      const response = await fetch(EXPENSE_API, {
+        headers: getAuthHeaders(),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to fetch expenses");
+      }
+
+      setExpenses(data);
+    } catch (error) {
+      console.error("Fetch expenses error:", error.message);
+    } finally {
+      setLoading(false);
     }
+  };
 
-    setExpenses([...expenses, newExpense])
-  }
+  // Fetch finance settings
+  const fetchFinanceSettings = async () => {
+    try {
+      const token = getToken();
 
-  // Delete Expense
-  const deleteExpense = (index) => {
+      if (!token) return;
 
-    const updatedExpenses = expenses.filter(
-      (_, i) => i !== index
-    )
+      const response = await fetch(FINANCE_API, {
+        headers: getAuthHeaders(),
+      });
 
-    setExpenses(updatedExpenses)
-  }
+      const data = await response.json();
 
-  // Reset All Data
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to fetch finance settings");
+      }
+
+      setIncomeState(data.income ?? 50000);
+      setBudgetState(data.budget ?? 40000);
+      setSavingsGoalState(data.savingsGoal ?? 20000);
+      setCurrencyState(data.currency ?? "₹");
+    } catch (error) {
+      console.error("Fetch finance settings error:", error.message);
+    }
+  };
+
+  useEffect(() => {
+    fetchExpenses();
+    fetchFinanceSettings();
+  }, []);
+
+  // Update finance settings
+  const updateFinanceSettings = async (updatedData) => {
+    try {
+      const token = getToken();
+
+      if (!token) return;
+
+      const response = await fetch(FINANCE_API, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(updatedData),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to update finance settings");
+      }
+
+      setIncomeState(data.income);
+      setBudgetState(data.budget);
+      setSavingsGoalState(data.savingsGoal);
+      setCurrencyState(data.currency);
+
+      return data;
+    } catch (error) {
+      console.error("Update finance settings error:", error.message);
+    }
+  };
+
+  // Custom setters
+  const setIncome = async (value) => {
+    const newIncome = Number(value);
+
+    setIncomeState(newIncome);
+
+    await updateFinanceSettings({
+      income: newIncome,
+      budget,
+      savingsGoal,
+      currency,
+    });
+  };
+
+  const setBudget = async (value) => {
+    const newBudget = Number(value);
+
+    setBudgetState(newBudget);
+
+    await updateFinanceSettings({
+      income,
+      budget: newBudget,
+      savingsGoal,
+      currency,
+    });
+  };
+
+  const setSavingsGoal = async (value) => {
+    const newSavingsGoal = Number(value);
+
+    setSavingsGoalState(newSavingsGoal);
+
+    await updateFinanceSettings({
+      income,
+      budget,
+      savingsGoal: newSavingsGoal,
+      currency,
+    });
+  };
+
+  const setCurrency = async (value) => {
+    setCurrencyState(value);
+
+    await updateFinanceSettings({
+      income,
+      budget,
+      savingsGoal,
+      currency: value,
+    });
+  };
+
+  // Add expense
+  const addExpense = async (title, amount, category) => {
+    try {
+      const token = getToken();
+
+      if (!token) {
+        alert("Please login first");
+        return;
+      }
+
+      const response = await fetch(EXPENSE_API, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          title,
+          amount: Number(amount),
+          category,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to add expense");
+      }
+
+      setExpenses((prevExpenses) => [
+        data,
+        ...prevExpenses,
+      ]);
+
+      return data;
+    } catch (error) {
+      console.error("Add expense error:", error.message);
+      alert("Expense not added. Please login again.");
+    }
+  };
+
+  // Delete expense
+  const deleteExpense = async (id) => {
+    try {
+      const token = getToken();
+
+      if (!token) {
+        alert("Please login first");
+        return;
+      }
+
+      const response = await fetch(`${EXPENSE_API}/${id}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to delete expense");
+      }
+
+      setExpenses((prevExpenses) =>
+        prevExpenses.filter((expense) => expense._id !== id)
+      );
+    } catch (error) {
+      console.error("Delete expense error:", error.message);
+      alert("Expense not deleted. Please login again.");
+    }
+  };
+
   const resetAllData = () => {
+    setIncomeState(0);
+    setBudgetState(0);
+    setSavingsGoalState(0);
+    setExpenses([]);
+  };
 
-    setIncome(0)
-    setBudget(0)
-    setExpenses([])
-    setSavingsGoal(0)
-
-  }
-
-  // Total Expenses
   const totalExpenses = expenses.reduce(
-    (total, item) => total + item.amount,
+    (total, item) => total + Number(item.amount || 0),
     0
-  )
+  );
 
-  // Savings
-  const savings = income - totalExpenses
+  const savings = income - totalExpenses;
 
-  // Remaining Budget
-  const remainingBudget = budget - totalExpenses
+  const remainingBudget = budget - totalExpenses;
 
-  // Goal Progress
-  const goalProgress = savingsGoal > 0
-    ? Math.min((savings / savingsGoal) * 100, 100)
-    : 0
+  const goalProgress =
+    savingsGoal > 0
+      ? Math.min((savings / savingsGoal) * 100, 100)
+      : 0;
 
   return (
-
     <FinanceContext.Provider
       value={{
-
         income,
         setIncome,
 
@@ -140,25 +310,30 @@ export const FinanceProvider = ({ children }) => {
         setCurrency,
 
         expenses,
+        setExpenses,
+        loading,
+
         addExpense,
         deleteExpense,
+        fetchExpenses,
+
+        fetchFinanceSettings,
+        updateFinanceSettings,
+
+        searchTerm,
+        setSearchTerm,
 
         totalExpenses,
         savings,
         remainingBudget,
-
         goalProgress,
 
         resetAllData,
-
       }}
     >
-
       {children}
-
     </FinanceContext.Provider>
+  );
+};
 
-  )
-}
-
-export const useFinance = () => useContext(FinanceContext)
+export const useFinance = () => useContext(FinanceContext);
